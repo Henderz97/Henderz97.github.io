@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zach's Garden 🌻</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(#aee3ff 0%, #d7f5c9 55%, #b8e29a 100%);
+    min-height: 100vh;
+    color: #2d4a1e;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+  }
+  h1 { font-size: 1.6em; text-shadow: 0 1px 0 #fff; }
+  .stats { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .pill {
+    background: #fffdf2; border: 2px solid #d9c97e; border-radius: 999px;
+    padding: 5px 14px; font-weight: bold; font-size: 1.05em;
+    box-shadow: 0 2px 4px rgba(0,0,0,.1);
+  }
+  #weather { font-size: 1.4em; }
+
+  #garden {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .plot {
+    background: radial-gradient(circle at 50% 35%, #9c6b3f 0%, #7a4f2a 75%);
+    border: 3px solid #5e3d1f; border-radius: 16px;
+    aspect-ratio: 1; position: relative; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: transform .1s; user-select: none;
+    box-shadow: inset 0 -6px 10px rgba(0,0,0,.25), 0 3px 5px rgba(0,0,0,.15);
+  }
+  .plot:hover { transform: scale(1.04); }
+  .plot:active { transform: scale(.97); }
+  .plot .art { font-size: 2.4em; line-height: 1; position: relative; }
+  .plot .badge {
+    position: absolute; top: -10px; right: -14px; font-size: .6em;
+    animation: bounce 1s infinite;
+  }
+  .plot .sparkle { position: absolute; top: -12px; left: -14px; font-size: .5em; }
+  .plot.empty .art { opacity: .55; font-size: 1.6em; }
+  .plot.ready { border-color: #ffd54a; box-shadow: 0 0 14px 3px #ffe58a, inset 0 -6px 10px rgba(0,0,0,.25); }
+  .plot.wilted .art { filter: saturate(.25) brightness(.85); }
+  .plot.dead .art { filter: grayscale(1) brightness(.7); }
+  .plot.locked {
+    background: #c9c2b4; border-color: #9d947f; box-shadow: none;
+  }
+  @keyframes bounce { 0%,100% { transform: translateY(0);} 50% { transform: translateY(-4px);} }
+
+  .bars { position: absolute; bottom: 7px; left: 10px; right: 10px; }
+  .bar { height: 5px; border-radius: 3px; background: rgba(0,0,0,.35); margin-top: 3px; overflow: hidden; }
+  .bar > div { height: 100%; border-radius: 3px; transition: width .5s; }
+  .bar.water > div { background: #4fc3f7; }
+  .bar.grow  > div { background: #8bc34a; }
+
+  .thirsty {
+    position: absolute; top: 4px; left: 6px; font-size: 1em;
+    animation: bounce .8s infinite;
+  }
+
+  .panel {
+    background: #fffdf2; border: 2px solid #d9c97e; border-radius: 14px;
+    padding: 14px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,.08);
+  }
+  .panel h2 { font-size: 1.1em; margin-bottom: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .item {
+    background: #fff; border: 2px solid #e0d6a8; border-radius: 10px;
+    padding: 6px 10px; display: flex; gap: 8px; align-items: center; font-size: .95em;
+  }
+  button {
+    font-family: inherit; font-size: .9em; font-weight: bold;
+    border: 2px solid #4e7a2b; background: #7cb342; color: #fff;
+    border-radius: 8px; padding: 5px 12px; cursor: pointer;
+    transition: transform .1s, background .15s;
+  }
+  button:hover { background: #8bc34a; }
+  button:active { transform: scale(.95); }
+  button:disabled { background: #b8b8a8; border-color: #999; cursor: not-allowed; }
+  button.sell { background: #f0a030; border-color: #b06f10; }
+  button.sell:hover { background: #ffb545; }
+
+  .muted { color: #7a7a5f; font-size: .85em; }
+
+  /* seed picker modal */
+  #modalBg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: none; align-items: center; justify-content: center; z-index: 10;
+  }
+  #modalBg.show { display: flex; }
+  #modal {
+    background: #fffdf2; border-radius: 16px; padding: 18px; width: min(92vw, 380px);
+    border: 3px solid #d9c97e; max-height: 80vh; overflow-y: auto;
+  }
+  #modal h2 { margin-bottom: 10px; }
+  .seedOpt {
+    display: flex; justify-content: space-between; align-items: center;
+    width: 100%; background: #fff; border: 2px solid #e0d6a8; border-radius: 10px;
+    padding: 10px; margin-bottom: 8px; cursor: pointer; font-size: 1em;
+  }
+  .seedOpt:hover { border-color: #7cb342; background: #f4fbe9; }
+  .seedOpt .big { font-size: 1.5em; }
+
+  /* toasts */
+  #toasts {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; gap: 6px; z-index: 20; align-items: center;
+    pointer-events: none;
+  }
+  .toast {
+    background: rgba(45,74,30,.92); color: #fff; padding: 8px 16px;
+    border-radius: 999px; font-weight: bold; animation: toastIn .25s;
+    box-shadow: 0 3px 8px rgba(0,0,0,.3); white-space: nowrap;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(12px);} to { opacity: 1; transform: none;} }
+
+  .raindrop {
+    position: fixed; top: -20px; color: #4fc3f7; font-size: 14px;
+    animation: fall linear forwards; z-index: 5; pointer-events: none;
+  }
+  @keyframes fall { to { transform: translateY(105vh); } }
+
+  footer { text-align: center; padding: 10px; }
+  footer a { color: #2d4a1e; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🌻 Zach's Garden</h1>
+    <div class="stats">
+      <span id="weather" title="Weather">☀️</span>
+      <span class="pill">🪙 <span id="coins">0</span></span>
+    </div>
+  </header>
+
+  <div id="garden"></div>
+
+  <div class="panel">
+    <h2>🎒 Seeds &amp; Harvest</h2>
+    <div class="row" id="inventory"></div>
+  </div>
+
+  <div class="panel">
+    <h2>🏪 Seed Shop</h2>
+    <div class="row" id="shop"></div>
+  </div>
+
+  <div class="panel">
+    <h2>📖 How to play</h2>
+    <p class="muted">
+      Tap an <b>empty plot</b> to plant a seed. Tap a <b>growing plant</b> to water it 💧 —
+      plants only grow when watered, and they wilt (then die 🥀) if left dry too long!
+      When a plant sparkles ✨ it's ready — tap to harvest fruits &amp; flowers, plus seeds to replant.
+      Tomato and strawberry bushes and apple trees keep producing after each harvest.
+      Sell your harvest for coins, buy more seeds, and unlock new plots.
+      Rain 🌧️ waters everything for free. Your garden keeps growing while you're away and auto-saves!
+    </p>
+  </div>
+
+  <footer><a href="index.html">⬅ Back to Zach's homepage</a></footer>
+</div>
+
+<div id="modalBg">
+  <div id="modal">
+    <h2>🌱 Plant a seed</h2>
+    <div id="seedList"></div>
+    <button id="closeModal" style="width:100%">Cancel</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+'use strict';
+
+// ---------- game data ----------
+const PLANTS = {
+  tulip:      { name:'Tulip',       icon:'🌷', fruit:'🌷', kind:'flower', growTime:45,
+                seedCost:1,  sellPrice:2, yieldMin:1, yieldMax:2, seedMin:1, seedMax:2 },
+  sunflower:  { name:'Sunflower',   icon:'🌻', fruit:'🌻', kind:'flower', growTime:70,
+                seedCost:2,  sellPrice:4, yieldMin:1, yieldMax:2, seedMin:1, seedMax:3 },
+  tomato:     { name:'Tomato',      icon:'🍅', fruit:'🍅', kind:'bush',   growTime:100, regrow:.55,
+                seedCost:4,  sellPrice:3, yieldMin:2, yieldMax:4, seedChance:.4 },
+  strawberry: { name:'Strawberry',  icon:'🍓', fruit:'🍓', kind:'bush',   growTime:130, regrow:.6,
+                seedCost:6,  sellPrice:5, yieldMin:2, yieldMax:3, seedChance:.35 },
+  apple:      { name:'Apple Tree',  icon:'🍎', fruit:'🍎', kind:'tree',   growTime:240, regrow:.65,
+                seedCost:15, sellPrice:6, yieldMin:3, yieldMax:5, seedChance:.5 },
+};
+
+const MAX_PLOTS = 12;
+const PLOT_COSTS = [0, 0, 0, 0, 0, 0, 25, 40, 60, 90, 130, 180]; // cost to unlock plot i
+const WATER_DRAIN = 100 / 120;   // full tank lasts ~2 minutes
+const WILT_AFTER  = 25;          // seconds fully dry before wilting
+const DEAD_AFTER  = 100;         // seconds fully dry before dying
+const SAVE_KEY = 'zach-garden-save-v1';
+
+// ---------- state ----------
+let state = null;
+
+function newGame() {
+  return {
+    coins: 20,
+    seeds:  { tulip: 2, sunflower: 2, tomato: 1, strawberry: 0, apple: 0 },
+    fruits: { tulip: 0, sunflower: 0, tomato: 0, strawberry: 0, apple: 0 },
+    plots: Array.from({ length: MAX_PLOTS }, (_, i) => ({ unlocked: i < 6, plant: null })),
+    rainUntil: 0,
+    nextRain: Date.now() + rand(90, 200) * 1000,
+    lastTick: Date.now(),
+  };
+}
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+
+function save() {
+  state.lastTick = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.plots)) return null;
+    return s;
+  } catch (e) { return null; }
+}
+
+// ---------- simulation ----------
+function simulate(dt, offline) {
+  const raining = !offline && Date.now() < state.rainUntil;
+  for (const plot of state.plots) {
+    const p = plot.plant;
+    if (!p || p.dead) continue;
+    const def = PLANTS[p.type];
+
+    if (raining) p.water = Math.min(100, p.water + 10 * dt);
+    p.water = Math.max(0, p.water - WATER_DRAIN * dt);
+
+    if (p.water <= 0) {
+      p.dry += dt;
+      if (p.dry >= DEAD_AFTER) {
+        if (offline) { p.dry = DEAD_AFTER - 1; } // plants never die while you're away
+        else { p.dead = true; continue; }
+      }
+    } else {
+      p.dry = 0;
+    }
+
+    // grow only when there's water; grow a bit faster when well-watered
+    if (p.water > 10 && p.progress < def.growTime) {
+      const speed = p.water > 60 ? 1.25 : 1;
+      p.progress = Math.min(def.growTime, p.progress + speed * dt);
+    }
+  }
+}
+
+function simulateOffline(elapsedMs) {
+  let secs = Math.min(elapsedMs / 1000, 8 * 3600); // cap at 8 hours
+  const step = 5;
+  while (secs > 0) {
+    const dt = Math.min(step, secs);
+    simulate(dt, true);
+    secs -= dt;
+  }
+}
+
+function tick() {
+  const now = Date.now();
+  const dt = Math.min((now - state.lastTick) / 1000, 30);
+  state.lastTick = now;
+
+  // rain scheduling
+  if (now >= state.nextRain && now >= state.rainUntil) {
+    state.rainUntil = now + 12000;
+    state.nextRain = now + rand(120, 300) * 1000;
+    toast('🌧️ It’s raining! Free water for everyone!');
+  }
+  if (now < state.rainUntil) spawnRaindrops();
+
+  simulate(dt, false);
+  render();
+  save();
+}
+
+// ---------- actions ----------
+let pickerPlotIndex = -1;
+
+function onPlotClick(i) {
+  const plot = state.plots[i];
+
+  if (!plot.unlocked) {
+    const cost = PLOT_COSTS[i];
+    if (state.coins >= cost) {
+      state.coins -= cost;
+      plot.unlocked = true;
+      toast('🪓 New plot cleared!');
+    } else {
+      toast(`Need 🪙${cost} to clear this plot`);
+    }
+    render(); save();
+    return;
+  }
+
+  const p = plot.plant;
+  if (!p) { openSeedPicker(i); return; }
+
+  const def = PLANTS[p.type];
+
+  if (p.dead) {
+    plot.plant = null;
+    toast('🗑️ Cleared the dead plant. Poor thing…');
+    render(); save();
+    return;
+  }
+
+  if (p.progress >= def.growTime) { harvest(plot, def); return; }
+
+  // otherwise: water it
+  if (p.water > 92) { toast('💦 Already well watered!'); return; }
+  p.water = 100;
+  p.dry = 0;
+  toast('💧 Watered!');
+  render(); save();
+}
+
+function harvest(plot, def) {
+  const p = plot.plant;
+  const n = randInt(def.yieldMin, def.yieldMax);
+  state.fruits[p.type] += n;
+  let msg = `🧺 Harvested ${n} ${def.fruit}`;
+
+  let seedsGot = 0;
+  if (def.kind === 'flower') {
+    seedsGot = randInt(def.seedMin, def.seedMax);
+    plot.plant = null; // flowers are done after harvest
+  } else {
+    if (Math.random() < def.seedChance) seedsGot = 1;
+    p.progress = def.growTime * def.regrow; // regrow for next harvest
+    p.harvests = (p.harvests || 0) + 1;
+  }
+  if (seedsGot > 0) {
+    state.seeds[p.type] += seedsGot;
+    msg += ` + ${seedsGot} seed${seedsGot > 1 ? 's' : ''} 🌱`;
+  }
+  toast(msg);
+  render(); save();
+}
+
+function openSeedPicker(i) {
+  pickerPlotIndex = i;
+  const list = document.getElementById('seedList');
+  list.innerHTML = '';
+  let any = false;
+  for (const key in PLANTS) {
+    const count = state.seeds[key];
+    if (count <= 0) continue;
+    any = true;
+    const def = PLANTS[key];
+    const btn = document.createElement('button');
+    btn.className = 'seedOpt';
+    btn.innerHTML = `<span><span class="big">${def.icon}</span> ${def.name}</span>` +
+                    `<span class="muted">x${count} · grows in ~${def.growTime}s</span>`;
+    btn.onclick = () => plantSeed(key);
+    list.appendChild(btn);
+  }
+  if (!any) {
+    list.innerHTML = '<p class="muted" style="margin-bottom:10px">No seeds! Buy some in the shop below. 🏪</p>';
+  }
+  document.getElementById('modalBg').classList.add('show');
+}
+
+function closeSeedPicker() {
+  document.getElementById('modalBg').classList.remove('show');
+  pickerPlotIndex = -1;
+}
+
+function plantSeed(type) {
+  const i = pickerPlotIndex;
+  closeSeedPicker();
+  if (i < 0 || state.seeds[type] <= 0 || state.plots[i].plant) return;
+  state.seeds[type]--;
+  state.plots[i].plant = { type, progress: 0, water: 70, dry: 0, dead: false, harvests: 0 };
+  toast(`🌱 Planted a ${PLANTS[type].name.toLowerCase()}!`);
+  render(); save();
+}
+
+function buySeed(type) {
+  const def = PLANTS[type];
+  if (state.coins < def.seedCost) { toast('Not enough coins! Sell some harvest 🪙'); return; }
+  state.coins -= def.seedCost;
+  state.seeds[type]++;
+  toast(`Bought 1 ${def.name} seed`);
+  render(); save();
+}
+
+function sellFruit(type) {
+  const def = PLANTS[type];
+  const n = state.fruits[type];
+  if (n <= 0) return;
+  state.fruits[type] = 0;
+  state.coins += n * def.sellPrice;
+  toast(`Sold ${n} ${def.fruit} for 🪙${n * def.sellPrice}`);
+  render(); save();
+}
+
+// ---------- rendering ----------
+function stageArt(p, def) {
+  const f = p.progress / def.growTime;
+  if (p.dead) return '🥀';
+  if (f >= 1) return def.kind === 'tree' ? '🌳' : def.icon;
+  if (f < .25) return '🌱';
+  if (f < .6)  return def.kind === 'tree' ? '🪴' : '🌿';
+  return def.kind === 'tree' ? '🌳' : (def.kind === 'flower' ? '🌿' : '🌿');
+}
+
+function render() {
+  document.getElementById('coins').textContent = state.coins;
+  document.getElementById('weather').textContent = Date.now() < state.rainUntil ? '🌧️' : '☀️';
+
+  const garden = document.getElementById('garden');
+  garden.innerHTML = '';
+  state.plots.forEach((plot, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'plot';
+    cell.onclick = () => onPlotClick(i);
+
+    if (!plot.unlocked) {
+      cell.classList.add('locked');
+      cell.innerHTML = `<div class="art">🔒</div><div class="muted" style="font-size:.75em">🪙${PLOT_COSTS[i]}</div>`;
+      cell.title = 'Locked plot — click to buy';
+      garden.appendChild(cell);
+      return;
+    }
+
+    const p = plot.plant;
+    if (!p) {
+      cell.classList.add('empty');
+      cell.innerHTML = '<div class="art">➕</div>';
+      cell.title = 'Empty plot — click to plant';
+      garden.appendChild(cell);
+      return;
+    }
+
+    const def = PLANTS[p.type];
+    const ready = !p.dead && p.progress >= def.growTime;
+    const wilted = !p.dead && p.dry > WILT_AFTER;
+    if (ready)  cell.classList.add('ready');
+    if (wilted) cell.classList.add('wilted');
+    if (p.dead) cell.classList.add('dead');
+
+    let inner = `<div class="art">${stageArt(p, def)}`;
+    if (ready) inner += `<span class="badge">${def.fruit}</span><span class="sparkle">✨</span>`;
+    inner += '</div>';
+    if (!p.dead && !ready && p.water < 25) inner += '<span class="thirsty">💧</span>';
+    if (wilted) inner += '<span class="thirsty" style="left:auto;right:6px">😢</span>';
+
+    if (!p.dead) {
+      inner += `<div class="bars">
+        <div class="bar grow"><div style="width:${Math.min(100, p.progress / def.growTime * 100)}%"></div></div>
+        <div class="bar water"><div style="width:${p.water}%"></div></div>
+      </div>`;
+    }
+    cell.innerHTML = inner;
+    cell.title = p.dead
+      ? `${def.name} died 😢 — click to clear`
+      : ready
+        ? `${def.name} is ready — click to harvest!`
+        : `${def.name} (${Math.floor(p.progress / def.growTime * 100)}% grown) — click to water`;
+    garden.appendChild(cell);
+  });
+
+  // inventory
+  const inv = document.getElementById('inventory');
+  inv.innerHTML = '';
+  let anything = false;
+  for (const key in PLANTS) {
+    const def = PLANTS[key];
+    if (state.seeds[key] > 0) {
+      anything = true;
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.innerHTML = `🌱 ${def.name} seed <b>x${state.seeds[key]}</b>`;
+      inv.appendChild(el);
+    }
+    if (state.fruits[key] > 0) {
+      anything = true;
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.innerHTML = `${def.fruit} <b>x${state.fruits[key]}</b> `;
+      const btn = document.createElement('button');
+      btn.className = 'sell';
+      btn.textContent = `Sell (🪙${def.sellPrice} each)`;
+      btn.onclick = () => sellFruit(key);
+      el.appendChild(btn);
+      inv.appendChild(el);
+    }
+  }
+  if (!anything) inv.innerHTML = '<span class="muted">Nothing yet — plant some seeds and harvest!</span>';
+
+  // shop
+  const shop = document.getElementById('shop');
+  shop.innerHTML = '';
+  for (const key in PLANTS) {
+    const def = PLANTS[key];
+    const el = document.createElement('div');
+    el.className = 'item';
+    const kindNote = def.kind === 'flower' ? 'flower' : def.kind === 'tree' ? 'tree, regrows!' : 'bush, regrows!';
+    el.innerHTML = `${def.icon} <span>${def.name}<br><span class="muted">${kindNote}</span></span>`;
+    const btn = document.createElement('button');
+    btn.textContent = `Buy 🪙${def.seedCost}`;
+    btn.disabled = state.coins < def.seedCost;
+    btn.onclick = () => buySeed(key);
+    el.appendChild(btn);
+    shop.appendChild(el);
+  }
+}
+
+// ---------- effects ----------
+function toast(msg) {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+  while (box.children.length > 3) box.firstChild.remove();
+}
+
+let lastDrop = 0;
+function spawnRaindrops() {
+  const now = Date.now();
+  if (now - lastDrop < 150) return;
+  lastDrop = now;
+  for (let k = 0; k < 4; k++) {
+    const d = document.createElement('div');
+    d.className = 'raindrop';
+    d.textContent = '💧';
+    d.style.left = rand(0, 100) + 'vw';
+    d.style.animationDuration = rand(1, 2) + 's';
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 2200);
+  }
+}
+
+// ---------- boot ----------
+document.getElementById('closeModal').onclick = closeSeedPicker;
+document.getElementById('modalBg').onclick = (e) => { if (e.target.id === 'modalBg') closeSeedPicker(); };
+
+state = load() || newGame();
+const away = Date.now() - (state.lastTick || Date.now());
+if (away > 5000) {
+  simulateOffline(away);
+  toast('🌤️ Welcome back! Your garden kept growing.');
+}
+state.lastTick = Date.now();
+render();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
